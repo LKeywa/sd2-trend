@@ -5,13 +5,13 @@ GPU 由 NVIDIA 驱动随附的 NVML 读取，默认使用设备 0。CPU 使用�
 ## 可选 CPU 封装温度
 
 1. 安装官方签名的 [PawnIO 2.2.0](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0)。这是内核驱动，只应在信任其来源且需要温度时安装。
-2. 从 [LibreHardwareMonitor v0.9.6](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.6) 下载 `LibreHardwareMonitor.zip`（.NET Framework 版本），放到 `windows` 目录。无需解压。
-3. 在当前用户的管理员 PowerShell 中进入仓库根目录，审核并运行 `.\windows\install-sensor.ps1`。该脚本依赖 Windows 的 .NET Framework 4.x 编译器、计划任务和 64 位 Windows。脚本检查 ZIP 和 C# 源文件的 SHA-256；不要在运行前改写源码换行符。
-4. 在普通终端执行 `.\.venv\Scripts\python.exe windows\server.py --check`，检查 `cpu_temp`。仅识别名称为 CPU Package 的温度传感器，其他处理器可能需要适配。
+2. 解压 Windows ZIP，进入 optional-sensor 目录。源码用户进入 windows 目录。先阅读 install-sensor.ps1。组件只对 CPU 温度必需，主程序不需要管理员权限。
+3. 用当前用户的管理员 PowerShell 在该目录执行 `.\install-sensor.ps1`。脚本会从 GitHub 官方发布页下载 [LibreHardwareMonitor.zip](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.6)，也可事先把 .NET Framework 版本 ZIP 放在同目录。脚本会校验安装包和 CpuTemperature.cs 的 SHA-256，再使用系统编译器构建采集器。
+4. 启动 SD2Trend.exe 查看 CPU 温度。仅识别名称为 CPU Package 的温度传感器，其他处理器可能需要适配。
 
 安装脚本将 CPU 读取器放到 `C:\Program Files\SD2Sensors`，创建名为 `SD2 CPU Temperature` 的当前用户登录任务，以最高权限运行。它每秒更新本地文件 `package.txt`，不监听网络。温度缺失或超过 8 秒未更新时，显示屏温度栏显示两个短横线。连续 30 次无读数时采集器退出，计划任务配置了三次失败重试。
 
-网络服务另用普通用户启动。需要自动运行时，可以在 `shell:startup` 中创建指向虚拟环境 `pythonw.exe` 的快捷方式，参数设为带引号的 `server.py` 绝对路径，起始位置设为 `windows` 目录。请勿将网络服务设为管理员运行。
+上位机以普通用户身份运行，最小化后继续采集，退出则停止网络服务。
 
 ## 排查和移除
 

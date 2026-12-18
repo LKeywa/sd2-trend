@@ -4,6 +4,12 @@ $dest=Join-Path $env:ProgramFiles 'SD2Sensors'
 $taskName='SD2 CPU Temperature'
 if((Test-Path $dest) -and ((Get-Item $dest).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or (Get-ChildItem -Force $dest))){throw "SD2Sensors exists"}
 if(Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue){throw 'Task already exists'}
+if(-not (Get-Service PawnIO -ErrorAction SilentlyContinue)){throw 'Install the official PawnIO driver first.'}
+$archive=Join-Path $PSScriptRoot 'LibreHardwareMonitor.zip'
+if(-not (Test-Path -LiteralPath $archive)){
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.zip' -OutFile $archive
+}
+if((Get-FileHash $archive).Hash -ne '086d9f1b5a99e643edc2cfaaac16051685b551e4c5ac0b32a57c58c0e529c001'){throw 'LHM checksum'}
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
 Set-Location -LiteralPath $dest
 Copy-Item -LiteralPath "$PSScriptRoot\LibreHardwareMonitor.zip" -Destination .\lhm.zip

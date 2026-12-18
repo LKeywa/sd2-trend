@@ -18,3 +18,5 @@ windows/last.json
 windows/pid
 windows/rotate.on
 windows/stop
+release/
+desktop/build/

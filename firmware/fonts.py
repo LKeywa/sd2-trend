@@ -8,11 +8,11 @@ out = [
     "#include <Arduino.h>",
     "struct Glyph{uint16_t offset;uint8_t w,h,adv;int8_t top;};",
 ]
-chars = " 0123456789.-/%ABCFGILMNOPRSTUVWY"
+chars = " 0123456789.-/%ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 out.append('static const char symbols[]="' + chars + '";')
 for size in (14, 16, 17, 19, 23, 28):
     f = ImageFont.truetype(
-        os.environ.get("SD2_FONT", "C:/Windows/Fonts/arialbd.ttf"), size
+        os.environ.get("SD2_FONT", "assets/Lato-Bold.ttf"), size
     )
     rows = []
     pixels = []

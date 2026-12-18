@@ -38,4 +38,5 @@ def metrics():
     if not lib.nvmlDeviceGetMemoryInfo(device, c.byref(mem)) and mem.total:
         d["vram"] = round(mem.used * 100 / mem.total)
         d["vram_mib"] = mem.used // 1048576
+        d["vram_total_gb"] = round(mem.total / 2**30)
     return d

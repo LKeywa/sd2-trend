@@ -58,6 +58,8 @@ def trend(d):
         d.get("vram"),
         round((mem.total - mem.available) / 2**30 * 10),
         round(d["vram_mib"] / 1024 * 10) if "vram_mib" in d else None,
+        round(mem.total / 2**30),
+        d.get("vram_total_gb"),
     )
     return "C1," + ",".join(str(x if x is not None else -1) for x in fields)
 

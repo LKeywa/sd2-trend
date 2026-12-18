@@ -4,7 +4,8 @@
 #include <ESP8266WebServer.h>
 #include <SPI.h>
 #include "fonts.h"
-#include "config.h"
+#include "provision.h"
+static int totals[2]={-1,-1};
 
 constexpr int DC=0,RST=2,BL=5,H=10;
 constexpr uint32_t BG=0x000000,FG=0xffffff,MINT=0x30ffd0,ORANGE=0xffa030;
@@ -101,10 +102,12 @@ void draw(){
  char buf[24];
  for(topY=0;topY<240;topY+=H){
   std::fill_n(tile,240*H,rgb(BG));
-  if(millis()<120000 && topY==0){
-    const uint32_t swatch[]={0,0xffffff,0xff0000,0x00ff00,0x0000ff,0};
-    for(int k=0;k<6;k++)box(k*40,1,40,5,swatch[k]);
-  }
+  if(!provisioned){
+    label("SD2 TREND",42,45,28,MINT);
+    label("USB SETUP",47,105,23,FG);
+    label("WINDOWS APP",44,150,19,ORANGE);
+    label("V4.2",96,207,19,FG);
+  }else{
   for(int i=0;i<2;i++){
    int y=83*i,x=9+119*i;
    uint32_t col=i?ORANGE:MINT;
@@ -117,8 +120,12 @@ void draw(){
    int p=values[i+4],used=values[i+6];
    label(i?"VRAM":"RAM",x,180,16,col);pct(buf,p);label(buf,x+104,180,19,FG,true);
    box(x,196,104,6,0x273448);if(p>0)box(x,196,(104*p+50)/100,6,col);
-   if(used<0)strcpy(buf,"--");else sprintf(buf,"%d.%d / %d GB",used/10,used%10,i?VRAM_GB:RAM_GB);
+   if(used<0)strcpy(buf,"--");
+   else if(totals[i]<1)snprintf(buf,sizeof(buf),"%d.%d GB",used/10,used%10);
+   else if(totals[i]>99)snprintf(buf,sizeof(buf),"%d/%d GB",used/10,totals[i]);
+   else snprintf(buf,sizeof(buf),"%d.%d / %d GB",used/10,used%10,totals[i]);
    label(buf,x,219,17,FG);
+  }
   }
   uint8_t xs[]={0,0,0,239},ys[]={0,uint8_t(topY),0,uint8_t(topY+H-1)};
   cmd(0x2a,xs,4);cmd(0x2b,ys,4);cmd(0x2c);
@@ -130,41 +137,36 @@ void draw(){
 bool fetch(){
  WiFiClient sock;HTTPClient h;
  h.setTimeout(1600);h.setReuse(false);
- if(!h.begin(sock,SD2_URL))return false;
+ if(!h.begin(sock,String("http://")+cfg.host+":8899/trend"))return false;
  int result=h.GET();String line;
  if(result==200&&h.getSize()>0&&h.getSize()<100)line=h.getString();
  h.end();
- int v[8];
- if(sscanf(line.c_str(),"C1,%d,%d,%d,%d,%d,%d,%d,%d",v,v+1,v+2,v+3,v+4,v+5,v+6,v+7)!=8)return false;
- for(int i=0;i<8;i++)if(v[i]<-1||v[i]>(i==6?RAM_GB*10:i==7?VRAM_GB*10:i==1||i==3?150:100))return false;
- memcpy(values,v,sizeof(v));
+ int v[10]={};
+ int count=sscanf(line.c_str(),"C1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",v,v+1,v+2,v+3,v+4,v+5,v+6,v+7,v+8,v+9);
+ if(count!=8 && count!=10)return false;
+ for(int i=0;i<count;i++)if(v[i]<-1||v[i]>(i>=6?99990:i==1||i==3?150:100))return false;
+ totals[0]=v[8];totals[1]=v[9];
+ memcpy(values,v,sizeof(values));
  for(int i=0;i<2;i++){memmove(history[i],history[i]+1,23);history[i][23]=v[i*2];}
  good++;lastOK=millis();state="LIVE";return true;
 }
 void setup(){
- Serial.begin(115200);Serial.println("\nSD2 TREND C4.1");
+ Serial.setRxBufferSize(512);Serial.begin(115200);Serial.println("\nSD2 TREND C4.2");
  memset(history,-1,sizeof(history));
- initLCD();draw();
+ loadSettings();initLCD();draw();
  WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setAutoReconnect(true);
- #ifdef SD2_REUSE_WIFI
- // Reuse this unit's original station fields in place. Do not write or log them.
- uint32_t block[16]={};
- if(ESP.flashRead(0x3fb000,block,sizeof(block))){
-   char* p=(char*)block;p[31]=0;p[63]=0;
-   WiFi.begin(p,p+32);
- }
- memset(block,0,sizeof(block));
- #else
- WiFi.begin(SD2_SSID,SD2_PASSWORD);
- #endif
+ if(!provisioned){WiFi.mode(WIFI_OFF);return;}
+ WiFi.begin(cfg.ssid,cfg.pass);
  statusServer.on("/",HTTP_GET,[](){
   char out[190];
-  snprintf(out,sizeof(out),"SD2 Trend C4.1 %s frames=%u samples=%u age_ms=%lu heap=%u uptime=%lu interval_ms=1000",state,frames,good,millis()-lastOK,ESP.getFreeHeap(),millis()/1000);
+  snprintf(out,sizeof(out),"SD2 Trend C4.2 %s frames=%u samples=%u age_ms=%lu heap=%u uptime=%lu interval_ms=1000",state,frames,good,millis()-lastOK,ESP.getFreeHeap(),millis()/1000);
   statusServer.send(200,"text/plain",out);
  });
  statusServer.begin();
 }
 void loop(){
+ handleUsb();
+ if(!provisioned){delay(5);return;}
  static uint32_t next=0,retry=15000;
  statusServer.handleClient();
  uint32_t now=millis();
@@ -178,7 +180,7 @@ void loop(){
     good=0;memset(history,-1,sizeof(history));std::fill_n(values,8,-1);draw();
   }
   if(!online&&(int32_t)(now-retry)>=0){WiFi.reconnect();retry=now+15000;}
-  Serial.printf("C1 %s frames=%u samples=%u heap=%u\n",state,frames,good,ESP.getFreeHeap());
+
   uint32_t done=millis();
   if(!online||!good)next=done+3000;
   else if((int32_t)(done-next)>=0)next=done+1000;

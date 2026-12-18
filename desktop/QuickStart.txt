@@ -1,0 +1,13 @@
+SD2 Trend 4.2.0  |  Windows x64
+https://github.com/LKeywa/sd2-trend/releases/tag/v4.2.0
+
+1. 先备份自己的小电视。固件仅适合项目文档所列的 ESP8266EX、4 MB Flash、ST7789 240×240 板型。刷写会替换原厂程序。
+   https://github.com/LKeywa/sd2-trend/blob/v4.2.0/docs/flash.md
+2. 写入同版本 BIN，地址 0x0，DIO，40 MHz，4 MB。关闭刷机工具，等屏幕显示 USB SETUP。
+3. 完整解压，双击 SD2Trend.exe（Windows 10/11 x64，.NET Framework 4.8）。无需 Python。未签名，请先与 Releases 中的 SHA256SUMS.txt 核对。
+4. 选择与小电视同子网的电脑 IPv4 地址，点击“启动服务”。只在可信专用网络内使用。TCP 8899 对选定网卡的同子网提供明文硬件指标。
+5. USB 数据线接小电视，选择对应 CH340 串口，输入 2.4 GHz Wi-Fi 名称和密码，点击“保存并重启小电视”。等待“设备在线”。
+6. 平时可最小化，不能退出程序。小电视可用独立电源。下次打开程序点击“启动服务”。改地址时用 USB 重新配置，勾选“只改电脑 IP”即可保留原来的 Wi-Fi。
+7. NVIDIA 显卡需安装显卡驱动。CPU 封装温度为选装功能，详见 optional-sensor/sensors.md。未安装时显示 --。请勿在公开场合分享密码或配网后的完整备份。
+
+测试范围：4.2 已验证编译、数据解析及桌面程序自检。USB 实机配网与断电重连待验证。

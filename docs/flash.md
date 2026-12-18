@@ -13,6 +13,12 @@
 
 固件先以 SPI MODE3 建立时钟，再硬复位屏幕。传输速率 10 MHz，RGB565 高字节在前。若引脚、分辨率或 Flash 容量不符，请先适配。
 
+## 下载版快速刷写
+
+从 [Releases](https://github.com/LKeywa/sd2-trend/releases/latest) 下载 BIN 和 Windows ZIP。请先用 esptool 或具备读取功能的工具备份整片 Flash。**写入固件并保存首次配置后，原厂程序和配置区均可能被覆盖。**
+
+使用 [Espressif 官方 Flash Download Tools](https://www.espressif.com/en/support/download/other-tools) 时，选择 ESP8266、对应的 COM 口和下载模式。勾选一个 BIN 文件，地址填 `0x00000`，选择 DIO、40 MHz、4 MB（32 Mbit）。建议从 460800 波特率开始，连接不稳时降到 115200。不要整片擦除。写入完成后关闭工具，重新上电，再按 [README](../README.md) 使用 SD2Trend.exe 配网。
+
 ## 备份
 
 在仓库根目录准备 Python 虚拟环境并安装 `esptool>=5,<6`。将示例端口改为设备管理器显示的实际端口。以下操作会让设备短暂重启。
@@ -34,15 +40,13 @@ if ($LASTEXITCODE -ne 0 -or (Get-Item $backup).Length -ne 4194304) { throw "Back
 
 ## 刷写
 
-按 [README](../README.md) 编译，确认本地配置无误。在同一终端执行。不要整片擦除。
+如果使用下载版，将 BIN 放在当前目录。在同一终端执行以下命令。自行编译时改用 firmware/.pio/build/sd2/firmware.bin。
 
 ```powershell
-& $py -m esptool --chip esp8266 --port $port --baud 460800 write-flash --flash-mode dio --flash-size 4MB --flash-freq 40m 0x0 firmware\.pio\build\sd2\firmware.bin
+& $py -m esptool --chip esp8266 --port $port --baud 460800 write-flash --flash-mode dio --flash-size 4MB --flash-freq 40m 0x0 SD2-Trend-4.2.0-ESP8266-4MB.bin
 ```
 
-等待写入校验成功再断电。启动约两分钟内顶部会出现校准色条。设备每秒访问一次电脑；网络中断时会重试，数据过期后显示离线。设备没有配网页面，修改 Wi-Fi 需要重新编译和刷写。
-
-`SD2_REUSE_WIFI` 默认关闭。仅当确认是原型机相同的 V2.0.7 布局时，才能选择从原有 Flash 配置区读取站点信息。这条路径限于两个各 32 字节的字段，固件各保留 31 字节。其他机型请使用本地配置。
+等待写入校验成功再断电。首次使用会提示 USB SETUP。关闭占用串口的刷机工具，启动 Windows 上位机完成配网。设备每秒访问一次电脑，网络中断时会重试。修改 Wi-Fi 和电脑地址只需重连 USB，不用重刷。
 
 ## 恢复
 
